@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>I Digital Fun · App launcher</title>
+  <link rel="icon" type="image/svg+xml" href="launcher.svg">
+  <link rel="manifest" href="launcher.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -18,9 +20,10 @@
   </main>
   <script type="module">
     import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-    import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+    import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut,setPersistence,browserLocalPersistence} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
     const app=initializeApp({apiKey:'AIzaSyBalMDTx0wLtNPE-0zbjcfC-bTdU3W8qQY',authDomain:'phone-count.firebaseapp.com',projectId:'phone-count',storageBucket:'phone-count.firebasestorage.app',messagingSenderId:'696692176127',appId:'1:696692176127:web:be4b462bb8671b668588ca'});
     const auth=getAuth(app),provider=new GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
     const apps=[
       {name:'StockLine',icon:'▥',color:'#f06b2d',desc:'Device inventory, transfers and stock counts.',updated:'Live inventory activity',url:'./'},
       {name:'Staff Holidays',icon:'✦',color:'#16a36a',desc:'Staff holidays, hours and leave balances.',updated:'Hours activity',url:'https://idfl-holidays.workers.dev/'},
@@ -29,10 +32,11 @@
       {name:'VAT Invoices',icon:'▧',color:'#e4a126',desc:'VAT invoices and business records.',updated:'Existing app',url:'https://vat-invoice.workers.dev/'},
       {name:'Repair Prices',icon:'⌁',color:'#8d62ed',desc:'Repair price list and customer viewer.',updated:'Existing app',url:'https://repair-prices.pages.dev/'}
     ];
-    const grid=document.querySelector('#grid');let alphabetical=true;
+    const grid=document.querySelector('#grid');let alphabetical=true;let currentUser=null;
     function render(){const q=document.querySelector('#search').value.toLowerCase();const list=apps.filter(a=>a.name.toLowerCase().includes(q)).sort((a,b)=>alphabetical?a.name.localeCompare(b.name):0);grid.innerHTML=list.map(a=>`<article class="card"><div class="icon" style="--c:${a.color}">${a.icon}</div><div class="version" style="color:${a.color}">IDFL APP</div><h2>${a.name}</h2><div class="desc">${a.desc}</div><div class="updated">Last activity: ${a.updated}</div><footer><a class="open" href="${a.url}" target="_blank" rel="noopener">OPEN</a></footer></article>`).join('')||'<p>No matching apps.</p>'}
     document.querySelector('#search').addEventListener('input',render);document.querySelector('#sort').addEventListener('click',()=>{alphabetical=!alphabetical;render()});
-    document.querySelector('#signIn').onclick=()=>signInWithPopup(auth,provider).catch(e=>alert(e.message));document.querySelector('#signOut').onclick=()=>signOut(auth);
-    onAuthStateChanged(auth,u=>{document.querySelector('#account').textContent=u?.email||'Signed out';document.querySelector('#signIn').classList.toggle('hidden',!!u);document.querySelector('#signOut').classList.toggle('hidden',!u)});render();
+    document.querySelector('#signIn').onclick=async()=>{try{await signInWithPopup(auth,provider)}catch(e){alert('Could not sign in: '+e.message)}};document.querySelector('#signOut').onclick=()=>signOut(auth);
+    try{await setPersistence(auth,browserLocalPersistence);await auth.authStateReady()}catch(e){console.warn('Launcher session persistence:',e)}
+    onAuthStateChanged(auth,u=>{currentUser=u||null;document.querySelector('#account').textContent=u?.email||'Signed out';document.querySelector('#signIn').classList.toggle('hidden',!!u);document.querySelector('#signOut').classList.toggle('hidden',!u);render()});render();
   </script>
 </body></html>
