@@ -1416,7 +1416,7 @@ const FirebaseStore = {
   _started: false,
   _access: null,
   OWNER_EMAIL: 'idigitalfun@gmail.com',
-  ADMIN_EMAILS: ['idigitalfun@gmail.com', 'ranakaharian1@gmail.com'],
+  ADMIN_EMAILS: ['idigitalfun@gmail.com'],
   _loadedUid: null,
   _lastSaveError: null,
 
@@ -1455,8 +1455,7 @@ const FirebaseStore = {
   async isAdmin(user){
     if(!user) return false;
     const token = await user.getIdTokenResult();
-    return (token.claims?.email === 'idigitalfun@gmail.com' && token.claims?.email_verified === true) ||
-      (user.uid === 'zXvU1cxgtoMSnyqL7FIGDZ4oh7i2' && token.claims?.email === 'ranakaharian1@gmail.com');
+    return token.claims?.email === 'idigitalfun@gmail.com' && token.claims?.email_verified === true;
   },
 
   accessEmailFromLink(){
@@ -1630,7 +1629,7 @@ const FirebaseStore = {
     Modal.open(`<div class="modal"><div class="modal-head"><h3>☁️ StockLine sign in</h3><button class="iconbtn" onclick="Modal.close()">✕</button></div>
       <div class="modal-body">${isLink
         ? '<p>This is a shared all-shops link. Enter the eight-digit code from the administrator.</p><div class="field"><label>Access code</label><input id="firebase_access_code" inputmode="numeric" maxlength="12" type="password" autocomplete="one-time-code" placeholder="Eight-digit code" onkeydown="if(event.key===\'Enter\')FirebaseStore.signInWithAccessCode()"></div>'
-        : '<p>Administrator access opens every shop. Use ranakaharian1@gmail.com with your existing password, or choose Google for idigitalfun@gmail.com.</p><div class="field"><label>Administrator email</label><input id="firebase_owner_email" type="email" autocomplete="username" value="ranakaharian1@gmail.com" placeholder="ranakaharian1@gmail.com"></div><div class="field"><label>Password</label><div class="password-row"><input id="firebase_owner_password" type="password" autocomplete="current-password" placeholder="Password" onkeydown="if(event.key===\'Enter\')FirebaseStore.signInWithPassword()"><button type="button" class="btn" aria-pressed="false" onclick="togglePassword(\'firebase_owner_password\',this)">Show</button></div></div><p style="font-size:12px;color:var(--muted);">Google: idigitalfun@gmail.com. Email/password: ranakaharian1@gmail.com. On your own phone, your sign-in stays saved.</p><button class="btn ghost sm" onclick="FirebaseStore.resetPassword()">Forgot password?</button><p id="signin_error" class="signin-error" role="alert"></p>'
+        : '<p>Administrator access opens every shop. Sign in with the approved Google account <b>idigitalfun@gmail.com</b>.</p><div class="field"><label>Administrator email</label><input id="firebase_owner_email" type="email" autocomplete="username" value="idigitalfun@gmail.com" placeholder="idigitalfun@gmail.com"></div><div class="field"><label>Password (if enabled)</label><div class="password-row"><input id="firebase_owner_password" type="password" autocomplete="current-password" placeholder="Password" onkeydown="if(event.key===\'Enter\')FirebaseStore.signInWithPassword()"><button type="button" class="btn" aria-pressed="false" onclick="togglePassword(\'firebase_owner_password\',this)">Show</button></div></div><p style="font-size:12px;color:var(--muted);">Google access is restricted to idigitalfun@gmail.com.</p><button class="btn ghost sm" onclick="FirebaseStore.resetPassword()">Forgot password?</button><p id="signin_error" class="signin-error" role="alert"></p>'
       }</div>
       <div class="modal-foot"><button class="btn" onclick="Modal.close()">Cancel</button>${isLink
         ? '<button class="btn primary" onclick="FirebaseStore.signInWithAccessCode()">Open shared inventory</button>'
@@ -1645,7 +1644,7 @@ const FirebaseStore = {
       const result = await fb.signInWithPopup(fb.auth, fb.googleProvider);
       if(String(result.user.email||'').toLowerCase()!=='idigitalfun@gmail.com' || !await this.isAdmin(result.user)){
         await fb.signOut(fb.auth);
-        throw new Error('Choose idigitalfun@gmail.com for Google sign-in. Use ranakaharian1@gmail.com in the email/password form.');
+        throw new Error('Choose the approved idigitalfun@gmail.com Google account.');
       }
       Modal.close();
       await this.syncNow(true);
