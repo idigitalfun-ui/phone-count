@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>I Digital Fun · App launcher</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#f5f7fb;background:#101114}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 78% -10%,#25344a 0,#15171c 42%,#101114 75%)}
+    header{height:74px;border-bottom:1px solid #30333a;display:flex;align-items:center;padding:0 32px;gap:22px;background:#111216}header strong{font-size:20px;letter-spacing:.04em}header span{font-size:11px;letter-spacing:.2em;color:#9da3af;font-weight:700}header .right{margin-left:auto;display:flex;align-items:center;gap:14px;color:#aab1bd;font-size:13px}button{font:inherit;cursor:pointer;border:1px solid #424750;background:transparent;color:inherit;border-radius:8px;padding:9px 14px}button.primary{background:#f5f7fb;color:#111318;border-color:#f5f7fb;font-weight:700}
+    main{max-width:1450px;margin:0 auto;padding:32px}.toolbar{display:flex;align-items:center;gap:12px;margin-bottom:24px}.toolbar h1{font-size:22px;margin:0}.toolbar p{color:#8e96a4;font-size:13px;margin:5px 0 0}.toolbar .tools{margin-left:auto;display:flex;gap:10px}.search{width:230px;padding:10px 12px;border:1px solid #424750;border-radius:8px;background:#17191e;color:#fff;outline:none}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #34373e;border-radius:10px;overflow:hidden}.card{min-height:285px;padding:18px 20px 20px;border-right:1px solid #34373e;border-bottom:1px solid #34373e;display:flex;flex-direction:column;background:#15171b}.card:nth-child(4n){border-right:0}.icon{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;font-size:24px;margin-bottom:23px;background:var(--c);color:#fff}.version{font-size:11px;letter-spacing:.16em;color:var(--c);font-weight:700}.card h2{font-size:22px;margin:7px 0 5px}.desc{font-size:13px;color:#a6acb7;line-height:1.45;min-height:38px}.updated{font-size:12px;color:#777f8d;margin-top:12px}.card footer{margin-top:auto;display:flex;gap:8px}.open{display:block;width:100%;text-align:center;text-decoration:none;padding:9px;border:1px solid #525760;color:#fff;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:.08em}.open:hover{background:#fff;color:#111}.note{margin-top:18px;font-size:12px;color:#7e8795}.hidden{display:none!important}@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.card:nth-child(4n){border-right:1px solid #34373e}.card:nth-child(2n){border-right:0}}@media(max-width:560px){main{padding:20px}.grid{grid-template-columns:1fr}.card,.card:nth-child(2n),.card:nth-child(4n){border-right:0}.toolbar{display:block}.toolbar .tools{margin-top:15px}.search{width:100%}}
+  </style>
+</head>
+<body>
+  <header><strong>I DIGITAL FUN</strong><span>APP SUITE</span><div class="right"><span id="account">Signed out</span><button id="signIn" class="primary">Sign in with Google</button><button id="signOut" class="hidden">Sign out</button></div></header>
+  <main><div class="toolbar"><div><h1>Your apps</h1><p>Open the tools you use every day from one place.</p></div><div class="tools"><input class="search" id="search" placeholder="Search apps" aria-label="Search apps"><button id="sort">Name (A–Z)</button></div></div>
+    <section class="grid" id="grid" aria-live="polite"></section><p class="note">Activity dates come from each app’s saved records when available. Repair Prices and VAT Invoices keep their existing workflows.</p>
+  </main>
+  <script type="module">
+    import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+    import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+    const app=initializeApp({apiKey:'AIzaSyBalMDTx0wLtNPE-0zbjcfC-bTdU3W8qQY',authDomain:'phone-count.firebaseapp.com',projectId:'phone-count',storageBucket:'phone-count.firebasestorage.app',messagingSenderId:'696692176127',appId:'1:696692176127:web:be4b462bb8671b668588ca'});
+    const auth=getAuth(app),provider=new GoogleAuthProvider();
+    const apps=[
+      {name:'StockLine',icon:'▥',color:'#f06b2d',desc:'Device inventory, transfers and stock counts.',updated:'Live inventory activity',url:'./'},
+      {name:'Staff Holidays',icon:'✦',color:'#16a36a',desc:'Staff holidays, hours and leave balances.',updated:'Hours activity',url:'https://idfl-holidays.workers.dev/'},
+      {name:'Vapes',icon:'◒',color:'#ee3560',desc:'Shop vape quantities and catalogue.',updated:'Maynooth · Tralee',url:'https://vapesquantity.pages.dev/'},
+      {name:'Supplier Ledger',icon:'▤',color:'#3c7cff',desc:'Suppliers, orders and stock received.',updated:'Latest supplier item',url:'https://supplier-ledger.workers.dev/'},
+      {name:'VAT Invoices',icon:'▧',color:'#e4a126',desc:'VAT invoices and business records.',updated:'Existing app',url:'https://vat-invoice.workers.dev/'},
+      {name:'Repair Prices',icon:'⌁',color:'#8d62ed',desc:'Repair price list and customer viewer.',updated:'Existing app',url:'https://repair-prices.pages.dev/'}
+    ];
+    const grid=document.querySelector('#grid');let alphabetical=true;
+    function render(){const q=document.querySelector('#search').value.toLowerCase();const list=apps.filter(a=>a.name.toLowerCase().includes(q)).sort((a,b)=>alphabetical?a.name.localeCompare(b.name):0);grid.innerHTML=list.map(a=>`<article class="card"><div class="icon" style="--c:${a.color}">${a.icon}</div><div class="version" style="color:${a.color}">IDFL APP</div><h2>${a.name}</h2><div class="desc">${a.desc}</div><div class="updated">Last activity: ${a.updated}</div><footer><a class="open" href="${a.url}" target="_blank" rel="noopener">OPEN</a></footer></article>`).join('')||'<p>No matching apps.</p>'}
+    document.querySelector('#search').addEventListener('input',render);document.querySelector('#sort').addEventListener('click',()=>{alphabetical=!alphabetical;render()});
+    document.querySelector('#signIn').onclick=()=>signInWithPopup(auth,provider).catch(e=>alert(e.message));document.querySelector('#signOut').onclick=()=>signOut(auth);
+    onAuthStateChanged(auth,u=>{document.querySelector('#account').textContent=u?.email||'Signed out';document.querySelector('#signIn').classList.toggle('hidden',!!u);document.querySelector('#signOut').classList.toggle('hidden',!u)});render();
+  </script>
+</body></html>
