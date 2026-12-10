@@ -38,10 +38,21 @@ function create(fb, generation, options={}){
  };
  return {
   async load(){
-   const {records,revision}=await read(),changes=pending()||[];
-   const restored=overlay(records,changes);
+   const {records,revision}=await read();
+   // Validate Firebase independently so a broken local journal is not reported
+   // as a sign-in failure or mistaken for damaged cloud inventory.
+   const baselineData=codec.join(records);
+   let changes,restored;
+   try{
+    changes=pending()||[];
+    if(!Array.isArray(changes))throw Error('Invalid pending edits');
+    restored=overlay(records,changes);
+   }catch(cause){
+    const error=new Error('Unsaved changes in this browser could not be restored. Your saved Firebase inventory is available; keep a recovery copy and load it.');
+    error.code='LOCAL_RECOVERY_REQUIRED';error.cause=cause;throw error;
+   }
    baseline=records;localBaseline=records;loadedRevision=revision;
-   return {data:codec.join(restored),baselineData:codec.join(records),revision,pending:changes.length>0};
+   return {data:codec.join(restored),baselineData,revision,pending:changes.length>0};
   },
   stage(data){if(!baseline)return;const next=map(data);remember(codec.diff(localBaseline,next).map(c=>({...c,before:baseline.get(c.id)||null})));},
   async save(data,user){

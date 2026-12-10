@@ -45,3 +45,21 @@ test('recovery ignores normalised defaults on untouched phones',async()=>{
  for(const u of restored.data.items[0].units)u.verified=false;
  assert.equal((await b.save(restored.data,{uid:'admin'})).changed,1);
 });
+
+test('invalid local structural edit offers recovery without deleting the journal',async()=>{
+ const f=fixture(),key='pending';
+ const orphan={kind:'device',id:'orphan',value:{itemId:'p',unit:{id:'orphan',imei:'33333'}}};
+ const journal=JSON.stringify([{id:'device_orphan',before:null,after:orphan}]);
+ f.storage.setItem(key,journal);
+ await assert.rejects(StockRecordCloud.create(f.fb,'g',{storage:f.storage,pendingKey:key}).load(),e=>e.code==='LOCAL_RECOVERY_REQUIRED'&&/round trip/.test(e.cause.message));
+ assert.equal(f.storage.getItem(key),journal);
+ assert.equal((await StockRecordCloud.create(f.fb,'g').load()).data.items[0].units.length,2);
+});
+
+test('malformed local journal is retained and classified separately from cloud errors',async()=>{
+ const f=fixture();f.storage.setItem('pending','{broken');
+ await assert.rejects(StockRecordCloud.create(f.fb,'g',{storage:f.storage,pendingKey:'pending'}).load(),e=>e.code==='LOCAL_RECOVERY_REQUIRED');
+ assert.equal(f.storage.getItem('pending'),'{broken');
+ f.docs.delete('phone_count_generations/g/records/device_a');
+ await assert.rejects(StockRecordCloud.create(f.fb,'g',{storage:f.storage,pendingKey:'pending'}).load(),e=>e.code!=='LOCAL_RECOVERY_REQUIRED'&&/Missing/.test(e.message));
+});
