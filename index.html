@@ -1416,7 +1416,7 @@ const FirebaseStore = {
   _started: false,
   _access: null,
   OWNER_EMAIL: 'idigitalfun@gmail.com',
-  ADMIN_EMAILS: ['idigitalfun@gmail.com'],
+  ADMIN_EMAILS: ['idigitalfun@gmail.com', 'ranakaharian1@gmail.com'],
   _loadedUid: null,
   _lastSaveError: null,
 
@@ -1455,7 +1455,8 @@ const FirebaseStore = {
   async isAdmin(user){
     if(!user) return false;
     const token = await user.getIdTokenResult();
-    return token.claims?.email === 'idigitalfun@gmail.com' && token.claims?.email_verified === true;
+    return (token.claims?.email === 'idigitalfun@gmail.com' && token.claims?.email_verified === true) ||
+      (user.uid === 'zXvU1cxgtoMSnyqL7FIGDZ4oh7i2' && token.claims?.email === 'ranakaharian1@gmail.com');
   },
 
   accessEmailFromLink(){
@@ -9684,5 +9685,6 @@ FirebaseStore.user().then(()=>FirebaseStore.syncNow(false)).catch(()=>AccessScre
 <script src="inventory-csv.js?v=5"></script>
 </body>
 </html>
+
 
 
