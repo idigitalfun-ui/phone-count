@@ -1,2 +1,2 @@
-{"name":"I Digital Fun App Suite","short_name":"IDFL Suite","start_url":"/app-suite.html","display":"standalone","background_color":"#101114","theme_color":"#f06b2d","icons":[{"src":"/launcher.svg","sizes":"64x64","type":"image/svg+xml","purpose":"any maskable"}]}
+{"name":"I Digital Fun App Suite","short_name":"IDFL Suite","start_url":"/launcher.html","display":"standalone","background_color":"#101114","theme_color":"#f06b2d","icons":[{"src":"/launcher.svg","sizes":"64x64","type":"image/svg+xml","purpose":"any maskable"}]}
 
