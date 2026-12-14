@@ -1616,7 +1616,9 @@ const FirebaseStore = {
 
   async recoverSavedInventory(){
     const user=await this.user();if(!user)return;
-    if(!confirm('Keep a recovery copy of your unsaved edits and load the inventory saved in Firebase?'))return;
+    // This action is already explicitly labelled on the access screen. Avoid a
+    // second browser confirm dialog: blocked/hidden dialogs left users trapped
+    // on the recovery screen even though the saved Firebase copy was healthy.
     const key='stockline-pending-main-v2-'+user.uid,pending=localStorage.getItem(key);
     if(pending)localStorage.setItem(key+'-recovery-'+Date.now(),pending);
     Store.snapshotToBackups('Unsaved edits before loading saved inventory');
