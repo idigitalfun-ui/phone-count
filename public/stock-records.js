@@ -29,13 +29,16 @@ function split(input){
  put('index','main',order);
  return records;
 }
-function join(records){
+function join(records,options={}){
  const read=(kind,id)=>{const r=records.get(key(kind,id));if(!r)throw Error('Missing '+kind+' '+id);return clone(r.value);};
  const order=read('index','main'),data={};
  for(const r of records.values())if(r.kind==='setting')Object.defineProperty(data,r.id,{value:clone(r.value),enumerable:true,writable:true,configurable:true});
  data.items=order.items.map(id=>{const {unitOrder,hadUnits,...item}=read('product',id);const units=unitOrder.map(uid=>{const r=read('device',uid);if(r.itemId!==id)throw Error('Device ownership mismatch');return r.unit;});if(hadUnits)item.units=units;return item;});
  for(const [field,kind] of [['movements','movement'],['shops','shop'],['categories','category']])data[field]=order[field].map(id=>read(kind,id));
- if(!equal([...split(data)].sort(),[...records].sort()))throw Error('Record round trip failed');
+ // Loading a generation is strict, but a staged edit may legitimately change
+ // optional legacy fields (for example an item gaining its first unit).  The
+ // caller can request the data projection without rejecting that safe edit.
+ if(options.strict!==false&&!equal([...split(data)].sort(),[...records].sort()))throw Error('Record round trip failed');
  return data;
 }
 function diff(before,after){

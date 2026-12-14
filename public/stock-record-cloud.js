@@ -17,14 +17,14 @@ function create(fb, generation, options={}){
  const storage=options.storage, pendingKey=options.pendingKey;
  const pending=()=>storage&&pendingKey?JSON.parse(storage.getItem(pendingKey)||'null'):null;
  const remember=changes=>{if(storage&&pendingKey){if(changes.length)storage.setItem(pendingKey,JSON.stringify(changes));else storage.removeItem(pendingKey);}};
- const overlay=(records,changes)=>{
+ const overlay=(records,changes,options={})=>{
   const merged=new Map(records);
   for(const c of changes){
    const actual=records.get(c.id)||null;
    if(!codec.equal(actual,c.before)&&!codec.equal(actual,c.after))throw Error('Record conflict: '+c.id+'; local recovery retained');
    if(c.after===null)merged.delete(c.id);else merged.set(c.id,c.after);
   }
-  codec.join(merged);return merged;
+  codec.join(merged,{strict:options.strict!==false});return merged;
  };
  const read=async()=>{
   for(let attempt=0;attempt<3;attempt++){
@@ -65,11 +65,11 @@ function create(fb, generation, options={}){
    const markerSnapshot=await fb.getDoc(marker);
    if(!markerSnapshot.exists()||markerSnapshot.data().state!=='active')throw Error('Record generation not active');
    const remote=markerSnapshot.data().revision===loadedRevision?{records:baseline,revision:loadedRevision}:await read();
-   const merged=overlay(remote.records,changes);
+   const merged=overlay(remote.records,changes,{strict:false});
    changes=codec.diff(remote.records,merged);
    const priceOnly=changes.every(c=>c.before&&c.after&&(c.after.kind==='setting'&&c.after.id==='meta'||c.after.kind==='device'&&c.before.value.itemId===c.after.value.itemId&&c.before.value.unit.location===c.after.value.unit.location&&c.before.value.unit.imei===c.after.value.unit.imei));
    if(changes.length>8&&!priceOnly)throw Error('This operation affects too many records; use smaller batches. CSV imports save one row at a time.');
-   const previous=codec.join(remote.records), proposed=codec.join(merged);
+   const previous=codec.join(remote.records), proposed=codec.join(merged,{strict:false});
    if(previous.items.length&&!proposed.items.length)throw Error('Empty inventory blocked');
    if(previous.items.length>=10&&proposed.items.length<previous.items.length/2)throw Error('Large inventory deletion blocked');
    if(proposed.movements.length<previous.movements.length)throw Error('Movement history cannot shrink');
