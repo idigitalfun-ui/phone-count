@@ -41,7 +41,10 @@ function create(fb, generation, options={}){
    const {records,revision}=await read();
    // Validate Firebase independently so a broken local journal is not reported
    // as a sign-in failure or mistaken for damaged cloud inventory.
-   const baselineData=codec.join(records);
+   // Older inventory generations can contain legacy device shapes that are
+   // still safe to display and edit. Load them in compatibility mode; writes
+   // continue to use the stricter per-record safeguards below.
+   const baselineData=codec.join(records,{strict:false});
    let changes,restored;
    try{
     changes=pending()||[];
@@ -52,7 +55,7 @@ function create(fb, generation, options={}){
     error.code='LOCAL_RECOVERY_REQUIRED';error.cause=cause;throw error;
    }
    baseline=records;localBaseline=records;loadedRevision=revision;
-   return {data:codec.join(restored),baselineData,revision,pending:changes.length>0};
+   return {data:codec.join(restored,{strict:false}),baselineData,revision,pending:changes.length>0};
   },
   stage(data){if(!baseline)return;const next=map(data);remember(codec.diff(localBaseline,next).map(c=>({...c,before:baseline.get(c.id)||null})));},
   async save(data,user){
