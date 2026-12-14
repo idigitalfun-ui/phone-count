@@ -1,4 +1,4 @@
-const CACHE_NAME = 'idfl-stockline-shell-v12-record-save-fix';
+const CACHE_NAME = 'idfl-stockline-shell-v11-fast-shell';
 const APP_SHELL = ['./', './index.html', './favicon.svg', './manifest.webmanifest', './stock-records.js', './stock-record-cloud.js', './inventory-csv.js?v=5', './launcher.html', './launcher.svg', './launcher.webmanifest'];
 
 self.addEventListener('install', event => {
