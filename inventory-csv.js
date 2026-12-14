@@ -72,7 +72,7 @@
             imei:serial(column(row,['imei','serial','serial number','imei/serial'])||
               (products.length===1?(String(product).match(/\bIMEI[:\s]+([A-Z0-9-]{5,64})/i)?.[1]||
               String(product).match(/\)\s*([A-Z0-9-]{5,64})\s*$/i)?.[1]||''):'')),quantity:Math.abs(quantity),
-            from:column(row,['from','from shop','biller','shop']),to:column(row,['to','to shop']),
+            from:column(row,['from','from shop','biller','shop']),to:column(row,['to','to shop']),category:column(row,['category','cat']),
             cost:number(column(row,['cost_price','cost price','cost'])),sale,battery:number(column(row,['battery','battery %'])),
             model:column(row,['model','product']),memory:column(row,['memory']),color:column(row,['color','colour']),
             condition:column(row,['condition']),description:column(row,['description','product (qty)']),reference:column(row,['reference','reference no','transfer id'])});
@@ -159,8 +159,17 @@
       }
       if(row.type==='stock-in'){
         const candidates=data.items.filter(i=>norm(i.name)===norm(row.model)&&norm(i.memory)===norm(row.memory));
-        if(candidates.length!==1||row.cost==null){result.message='Stock-in needs an exact existing model, memory and cost price';continue;}
-        const item=candidates[0];
+        if(row.cost==null||!row.model||!row.memory){result.message='Stock-in needs model, memory and cost price';continue;}
+        let item=candidates[0];
+        if(candidates.length!==1){
+          if(candidates.length>1){result.message='Stock-in matches more than one model/memory group';continue;}
+          const categoryName=String(row.category||'Other').trim()||'Other';
+          let category=data.categories.find(c=>norm(c.name)===norm(categoryName));
+          if(!category){category={id:'cat-'+safeId(norm(categoryName)).slice(0,12),name:categoryName};data.categories.push(category);}
+          item={id:'item-'+safeId(norm(row.model)+'|'+norm(row.memory)).slice(0,16),name:String(row.model).trim(),memory:String(row.memory).trim(),category:category.id,condition:row.condition||'New',colors:[],locations:{},shopPrices:{},units:[],costPrice:row.cost,createdAt:row.date};
+          (data.shops||[]).filter(s=>s.active!==false).forEach(shop=>{item.locations[shop.id]=0;item.shopPrices[shop.id]=row.sale??row.cost;});
+          data.items.push(item);
+        }
         found={item,unit:{id:'csv-unit-'+row.imei,imei:row.imei,color:row.color||'',condition:row.condition||item.condition,location:to,costPrice:row.cost,sellPrice:row.sale??item.shopPrices?.[to]??0,dateAdded:row.date,verified:false}};
         item.units=item.units||[];item.units.push(found.unit);item.locations[to]=(item.locations[to]||0)+1;
       }
