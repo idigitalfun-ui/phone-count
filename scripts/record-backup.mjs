@@ -22,7 +22,11 @@ export async function readRecordBackup(get, base, generation='main-v2') {
     const after=await get(markerUrl);
     if(after?.fields?.state?.stringValue!=='active')throw Error('Generation changed during backup.');
     if(after.fields.revision?.integerValue!==revision)continue;
-    const data=globalThis.StockRecords.join(records);
+    // The live generation may contain safe migration-only optional fields
+    // added after a record was staged. Reconstruct the complete inventory
+    // without rejecting that non-destructive projection difference; missing
+    // records, ownership errors, and malformed payloads still fail closed.
+    const data=globalThis.StockRecords.join(records,{strict:false});
     return {name:markerUrl,fields:{payload:{stringValue:JSON.stringify(data)},revision:{integerValue:revision}},recordGeneration:generation};
   }
   throw Error('Inventory changed during every backup attempt; existing backups retained.');

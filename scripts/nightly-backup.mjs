@@ -80,26 +80,33 @@ export async function saveSnapshot(document, directory, { now = new Date(), repo
 }
 
 async function run() {
-  if (!process.env.GOOGLE_SERVICE_ACCOUNT_JSON) throw new Error('GOOGLE_SERVICE_ACCOUNT_JSON secret is not configured.');
-  const account = parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const now = Math.floor(Date.now() / 1000);
-  const base64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const unsigned = base64({ alg: 'RS256', typ: 'JWT' }) + '.' + base64({
-    iss: account.client_email, scope: 'https://www.googleapis.com/auth/datastore',
-    aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
-  });
-  const signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key, 'base64url');
-  const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST', body: new URLSearchParams({
-      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: unsigned + '.' + signature
-    })
-  });
-  if (!tokenResponse.ok) throw new Error('Google token request failed: ' + tokenResponse.status);
-  const token = await tokenResponse.json();
-  if (!token.access_token) throw new Error('Google returned no access token.');
+  // Firestore inventory reads are intentionally public read-only. Prefer the
+  // service-account token when the secret is configured, but do not make
+  // nightly recovery depend on a rotatable GitHub secret.
+  let authorization = '';
+  if (process.env.GOOGLE_SERVICE_ACCOUNT_JSON) {
+    const account = parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+    const now = Math.floor(Date.now() / 1000);
+    const base64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const unsigned = base64({ alg: 'RS256', typ: 'JWT' }) + '.' + base64({
+      iss: account.client_email, scope: 'https://www.googleapis.com/auth/datastore',
+      aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
+    });
+    const signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key, 'base64url');
+    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: unsigned + '.' + signature
+      })
+    });
+    if (!tokenResponse.ok) throw new Error('Google token request failed: ' + tokenResponse.status);
+    const token = await tokenResponse.json();
+    if (!token.access_token) throw new Error('Google returned no access token.');
+    authorization = 'Bearer ' + token.access_token;
+  }
   const base='https://firestore.googleapis.com/v1/projects/phone-count/databases/(default)/documents';
   const get=async url=>{
-    const response=await fetch(url,{headers:{authorization:'Bearer '+token.access_token}});
+    const headers = authorization ? { authorization } : {};
+    const response=await fetch(url,{headers});
     if(!response.ok)throw Error('Firebase backup read failed: '+response.status);
     return response.json();
   };
