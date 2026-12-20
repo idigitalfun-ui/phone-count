@@ -110,9 +110,22 @@ async function run() {
     if(!response.ok)throw Error('Firebase backup read failed: '+response.status);
     return response.json();
   };
-  const document=process.env.INVENTORY_STORAGE==='records'
-    ?await readRecordBackup(get,base)
-    :await get(base+'/phone_count_workspaces/main');
+  let document;
+  if(process.env.INVENTORY_STORAGE==='records'){
+    try {
+      document=await readRecordBackup(get,base);
+    } catch(error) {
+      // The record collection is protected and may return 403 when the
+      // optional service-account secret is unavailable. The workspace document
+      // is the authoritative public read-only snapshot and remains usable for
+      // recovery, so fall back instead of failing the nightly backup.
+      if(!/Firebase backup read failed: (403|404)/.test(error.message)) throw error;
+      console.warn('Record backup unavailable; using the public workspace snapshot.');
+      document=await get(base+'/phone_count_workspaces/main');
+    }
+  } else {
+    document=await get(base+'/phone_count_workspaces/main');
+  }
   await saveSnapshot(document, process.argv[2] || 'backup-state', { report: message => console.log(message) });
 }
 

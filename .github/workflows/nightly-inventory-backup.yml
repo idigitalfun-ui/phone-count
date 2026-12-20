@@ -23,7 +23,10 @@ jobs:
           git worktree add backup-state origin/inventory-backups
       - name: Save changed inventory once per UTC night and keep three backups
         env:
-          INVENTORY_STORAGE: records
+          # The workspace document is the public read-only backup source. The
+          # record collection requires a service-account token and caused the
+          # scheduled job to fail whenever that rotatable secret was missing.
+          INVENTORY_STORAGE: workspace
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
         run: node scripts/nightly-backup.mjs backup-state/backups/phone-count
       - name: Commit recovery snapshot
