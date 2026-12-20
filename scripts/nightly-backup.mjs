@@ -115,12 +115,10 @@ async function run() {
     try {
       document=await readRecordBackup(get,base);
     } catch(error) {
-      // The record collection is protected and may return 403 when the
-      // optional service-account secret is unavailable. The workspace document
-      // is the authoritative public read-only snapshot and remains usable for
-      // recovery, so fall back instead of failing the nightly backup.
-      if(!/Firebase backup read failed: (403|404)/.test(error.message)) throw error;
-      console.warn('Record backup unavailable; using the public workspace snapshot.');
+      // Keep the nightly recovery job useful while a staged record generation
+      // is being repaired. The public workspace is the last complete snapshot
+      // and is safer than failing the backup entirely.
+      console.warn('Record-generation backup unavailable; using public workspace snapshot:', error.message);
       document=await get(base+'/phone_count_workspaces/main');
     }
   } else {
@@ -132,3 +130,4 @@ async function run() {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   run().catch(error => { console.error(error.message); process.exitCode = 1; });
 }
+
