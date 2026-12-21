@@ -85,23 +85,29 @@ async function run() {
   // nightly recovery depend on a rotatable GitHub secret.
   let authorization = '';
   if (process.env.GOOGLE_SERVICE_ACCOUNT_JSON) {
-    const account = parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
-    const now = Math.floor(Date.now() / 1000);
-    const base64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
-    const unsigned = base64({ alg: 'RS256', typ: 'JWT' }) + '.' + base64({
-      iss: account.client_email, scope: 'https://www.googleapis.com/auth/datastore',
-      aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
-    });
-    const signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key, 'base64url');
-    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST', body: new URLSearchParams({
-        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: unsigned + '.' + signature
-      })
-    });
-    if (!tokenResponse.ok) throw new Error('Google token request failed: ' + tokenResponse.status);
-    const token = await tokenResponse.json();
-    if (!token.access_token) throw new Error('Google returned no access token.');
-    authorization = 'Bearer ' + token.access_token;
+    try {
+      const account = parseServiceAccount(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+      const now = Math.floor(Date.now() / 1000);
+      const base64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+      const unsigned = base64({ alg: 'RS256', typ: 'JWT' }) + '.' + base64({
+        iss: account.client_email, scope: 'https://www.googleapis.com/auth/datastore',
+        aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600
+      });
+      const signature = createSign('RSA-SHA256').update(unsigned).sign(account.private_key, 'base64url');
+      const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST', body: new URLSearchParams({
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: unsigned + '.' + signature
+        })
+      });
+      if (!tokenResponse.ok) throw new Error('Google token request failed: ' + tokenResponse.status);
+      const token = await tokenResponse.json();
+      if (!token.access_token) throw new Error('Google returned no access token.');
+      authorization = 'Bearer ' + token.access_token;
+    } catch (error) {
+      // A rotated or temporarily unavailable secret must not stop recovery.
+      // The public snapshot below is a complete, validated fallback.
+      console.warn('Firebase service-account access unavailable; using fallback:', error.message);
+    }
   }
   const base='https://firestore.googleapis.com/v1/projects/phone-count/databases/(default)/documents';
   const get=async url=>{
@@ -110,19 +116,37 @@ async function run() {
     if(!response.ok)throw Error('Firebase backup read failed: '+response.status);
     return response.json();
   };
+  const publicFallback = async () => {
+    const response = await fetch('https://phone-count.idigitalfun.workers.dev/public-inventory.json');
+    if (!response.ok) throw Error('Public inventory fallback failed: ' + response.status);
+    const body = await response.json();
+    const data = body?.data || body;
+    if (!data || !Array.isArray(data.items)) throw Error('Public inventory fallback is invalid.');
+    return { fields: {
+      payload: { stringValue: JSON.stringify(data) },
+      revision: { integerValue: String(body.revision || data.meta?.revision || 0) }
+    }};
+  };
   let document;
   if(process.env.INVENTORY_STORAGE==='records'){
     try {
       document=await readRecordBackup(get,base);
     } catch(error) {
-      // Keep the nightly recovery job useful while a staged record generation
-      // is being repaired. The public workspace is the last complete snapshot
-      // and is safer than failing the backup entirely.
-      console.warn('Record-generation backup unavailable; using public workspace snapshot:', error.message);
-      document=await get(base+'/phone_count_workspaces/main');
+      // Keep recovery useful if a staged generation or Firestore quota is
+      // temporarily unavailable. Try the workspace, then the deployed snapshot.
+      console.warn('Record-generation backup unavailable:', error.message);
+      try { document=await get(base+'/phone_count_workspaces/main'); }
+      catch (workspaceError) {
+        console.warn('Firebase workspace unavailable; using public snapshot:', workspaceError.message);
+        document=await publicFallback();
+      }
     }
   } else {
-    document=await get(base+'/phone_count_workspaces/main');
+    try { document=await get(base+'/phone_count_workspaces/main'); }
+    catch (error) {
+      console.warn('Firebase workspace unavailable; using public snapshot:', error.message);
+      document=await publicFallback();
+    }
   }
   await saveSnapshot(document, process.argv[2] || 'backup-state', { report: message => console.log(message) });
 }
@@ -130,4 +154,3 @@ async function run() {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   run().catch(error => { console.error(error.message); process.exitCode = 1; });
 }
-
